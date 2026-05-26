@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VisionTrack — Object Detection Dashboard</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════ NAVBAR ══════ -->
+<nav class="navbar">
+  <div class="navbar-brand">
+    <svg class="logo-icon" viewBox="0 0 32 32" fill="none">
+      <rect x="2" y="2" width="10" height="10" rx="1" stroke="currentColor" stroke-width="2"/>
+      <rect x="20" y="2" width="10" height="10" rx="1" stroke="currentColor" stroke-width="2"/>
+      <rect x="2" y="20" width="10" height="10" rx="1" stroke="currentColor" stroke-width="2"/>
+      <rect x="20" y="20" width="10" height="10" rx="1" stroke="currentColor" stroke-width="2"/>
+      <circle cx="16" cy="16" r="4" fill="currentColor"/>
+      <line x1="12" y1="7" x2="20" y2="7" stroke="currentColor" stroke-width="1.5"/>
+      <line x1="7" y1="12" x2="7" y2="20" stroke="currentColor" stroke-width="1.5"/>
+      <line x1="12" y1="25" x2="20" y2="25" stroke="currentColor" stroke-width="1.5"/>
+      <line x1="25" y1="12" x2="25" y2="20" stroke="currentColor" stroke-width="1.5"/>
+    </svg>
+    <span class="logo-text">Vision<span class="accent">Track</span></span>
+  </div>
+  <div class="navbar-status">
+    <span class="status-dot" id="statusDot"></span>
+    <span class="status-label" id="statusLabel">OFFLINE</span>
+  </div>
+  <div class="navbar-meta">
+    <span class="meta-tag">YOLOv8</span>
+    <span class="meta-tag">SORT</span>
+    <span class="meta-tag">Real-Time</span>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════ LAYOUT ═══════ -->
+<div class="layout">
+
+  <!-- ══════════════════════════════════════════════════ SIDEBAR ══════ -->
+  <aside class="sidebar">
+
+    <!-- Source Control -->
+    <section class="panel">
+      <h3 class="panel-title">
+        <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>
+        Video Source
+      </h3>
+      <div class="input-group">
+        <label class="input-label">Source (0=webcam or file path)</label>
+        <input class="input-field" type="text" id="sourceInput" value="0" placeholder="0 or path/to/video.mp4" />
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-start" id="startBtn" onclick="startStream()">
+          <svg viewBox="0 0 16 16"><polygon points="3,2 13,8 3,14" fill="currentColor"/></svg>
+          START
+        </button>
+        <button class="btn btn-stop" id="stopBtn" onclick="stopStream()" disabled>
+          <svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="1" fill="currentColor"/></svg>
+          STOP
+        </button>
+      </div>
+    </section>
+
+    <!-- Confidence -->
+    <section class="panel">
+      <h3 class="panel-title">
+        <svg viewBox="0 0 16 16"><path d="M2 14 L6 6 L10 10 L14 2" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+        Confidence Threshold
+      </h3>
+      <div class="slider-row">
+        <input class="slider" type="range" id="confSlider"
+               min="0.1" max="1.0" step="0.05" value="0.5"
+               oninput="onConfChange(this.value)" />
+        <span class="slider-val" id="confVal">0.50</span>
+      </div>
+    </section>
+
+    <!-- Class Filter -->
+    <section class="panel">
+      <h3 class="panel-title">
+        <svg viewBox="0 0 16 16"><path d="M2 4h12M4 8h8M6 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Class Filter
+      </h3>
+      <p class="panel-hint">Uncheck to hide those classes</p>
+      <div class="class-list" id="classList">
+        <!-- Common classes pre-listed; rest loaded from server -->
+        <label class="check-row"><input type="checkbox" class="check" value="0"  checked> <span>👤 person</span></label>
+        <label class="check-row"><input type="checkbox" class="check" value="2"  checked> <span>🚗 car</span></label>
+        <label class="check-row"><input type="checkbox" class="check" value="5"  checked> <span>🚌 bus</span></label>
+        <label class="check-row"><input type="checkbox" class="check" value="7"  checked> <span>🚛 truck</span></label>
+        <label class="check-row"><input type="checkbox" class="check" value="1"  checked> <span>🚲 bicycle</span></label>
+        <label class="check-row"><input type="checkbox" class="check" value="3"  checked> <span>🏍 motorcycle</span></label>
+        <label class="check-row"><input type="checkbox" class="check" value="16" checked> <span>🐕 dog</span></label>
+        <label class="check-row"><input type="checkbox" class="check" value="15" checked> <span>🐈 cat</span></label>
+      </div>
+      <button class="btn btn-secondary" onclick="applyClasses()">Apply Filter</button>
+    </section>
+
+    <!-- Snapshot -->
+    <section class="panel">
+      <h3 class="panel-title">
+        <svg viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="9" rx="1" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="8" cy="8.5" r="2.2" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5.5 4 L6.5 2.5 H9.5 L10.5 4" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+        Snapshot
+      </h3>
+      <button class="btn btn-secondary" onclick="takeSnapshot()">📸 Download Snapshot</button>
+    </section>
+
+  </aside>
+
+  <!-- ══════════════════════════════════════════════════ MAIN ══════════ -->
+  <main class="main">
+
+    <!-- Video Feed -->
+    <div class="video-wrapper">
+      <div class="live-badge" id="liveBadge">● LIVE</div>
+      <img class="video-feed" id="videoFeed" src="" alt="Video feed not started" />
+      <div class="video-placeholder" id="videoPlaceholder">
+        <div class="placeholder-icon">⬡</div>
+        <p>Click <strong>START</strong> to begin streaming</p>
+        <p class="placeholder-sub">Webcam or video file supported</p>
+      </div>
+    </div>
+
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-value" id="statFPS">—</div>
+        <div class="stat-label">FPS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statTracks">—</div>
+        <div class="stat-label">Active Tracks</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statFrames">—</div>
+        <div class="stat-label">Frames</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statSource">—</div>
+        <div class="stat-label">Source</div>
+      </div>
+    </div>
+
+    <!-- Detection Log -->
+    <div class="log-panel">
+      <div class="log-header">
+        <span class="log-title">Detection Log</span>
+        <button class="log-clear" onclick="clearLog()">Clear</button>
+      </div>
+      <div class="log-body" id="logBody">
+        <div class="log-entry log-system">System ready — press START to begin.</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ JAVASCRIPT ══ -->
+<script>
+  // ── State ────────────────────────────────────────────────────────────────
+  let streaming        = false;
+  let statsInterval    = null;
+  let confDebounce     = null;
+  let prevTrackCount   = 0;
+  let feedRetryTimeout = null;
+
+  // ── DOM refs ─────────────────────────────────────────────────────────────
+  const videoFeed      = document.getElementById('videoFeed');
+  const placeholder    = document.getElementById('videoPlaceholder');
+  const liveBadge      = document.getElementById('liveBadge');
+  const startBtn       = document.getElementById('startBtn');
+  const stopBtn        = document.getElementById('stopBtn');
+  const statusDot      = document.getElementById('statusDot');
+  const statusLabel    = document.getElementById('statusLabel');
+  const logBody        = document.getElementById('logBody');
+
+  // ── Start Stream ─────────────────────────────────────────────────────────
+  async function startStream() {
+    const source = document.getElementById('sourceInput').value.trim() || '0';
+    addLog(`Starting stream — source: ${source}`, 'system');
+
+    try {
+      const res  = await fetch('/start', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ source: isNaN(source) ? source : parseInt(source) }),
+      });
+      const data = await res.json();
+
+      if (data.status === 'error') {
+        addLog(`ERROR: ${data.message}`, 'error');
+        return;
+      }
+
+      streaming = true;
+      setStreamingUI(true);
+      startVideoFeed();
+      startStatsPolling();
+      addLog('Stream started successfully.', 'success');
+
+    } catch (err) {
+      addLog(`Connection error: ${err.message}`, 'error');
+    }
+  }
+
+  // ── Stop Stream ──────────────────────────────────────────────────────────
+  async function stopStream() {
+    addLog('Stopping stream…', 'system');
+    try {
+      await fetch('/stop', { method: 'POST' });
+    } catch (_) {}
+
+    streaming = false;
+    setStreamingUI(false);
+    stopStatsPolling();
+    stopVideoFeed();
+    addLog('Stream stopped.', 'system');
+  }
+
+  // ── UI State ─────────────────────────────────────────────────────────────
+  function setStreamingUI(on) {
+    startBtn.disabled = on;
+    stopBtn.disabled  = !on;
+    statusDot.className   = 'status-dot ' + (on ? 'online' : '');
+    statusLabel.textContent = on ? 'LIVE' : 'OFFLINE';
+    liveBadge.style.opacity = on ? '1' : '0';
+    placeholder.style.display = on ? 'none' : 'flex';
+  }
+
+  // ── Video Feed ───────────────────────────────────────────────────────────
+  function startVideoFeed() {
+    clearTimeout(feedRetryTimeout);
+    videoFeed.style.display = 'block';
+    placeholder.style.display = 'none';
+    videoFeed.src = '/video_feed?' + Date.now();
+
+    videoFeed.onerror = () => {
+      if (streaming) {
+        addLog('Stream interrupted — retrying in 2s…', 'warn');
+        feedRetryTimeout = setTimeout(startVideoFeed, 2000);
+      }
+    };
+  }
+
+  function stopVideoFeed() {
+    clearTimeout(feedRetryTimeout);
+    videoFeed.src = '';
+    videoFeed.style.display = 'none';
+    placeholder.style.display = 'flex';
+  }
+
+  // ── Stats Polling ────────────────────────────────────────────────────────
+  function startStatsPolling() {
+    if (statsInterval) clearInterval(statsInterval);
+    statsInterval = setInterval(pollStats, 500);
+  }
+
+  function stopStatsPolling() {
+    if (statsInterval) clearInterval(statsInterval);
+    statsInterval = null;
+    document.getElementById('statFPS').textContent    = '—';
+    document.getElementById('statTracks').textContent = '—';
+    document.getElementById('statFrames').textContent = '—';
+    document.getElementById('statSource').textContent = '—';
+  }
+
+  async function pollStats() {
+    try {
+      const res  = await fetch('/stats');
+      const data = await res.json();
+
+      if (!data.is_streaming) return;
+
+      document.getElementById('statFPS').textContent    = data.fps ?? '—';
+      document.getElementById('statTracks').textContent = data.active_tracks ?? '—';
+      document.getElementById('statFrames').textContent = (data.frame_count ?? 0).toLocaleString();
+      document.getElementById('statSource').textContent = data.source ?? '—';
+
+      // Log when track count changes
+      if (data.active_tracks !== prevTrackCount) {
+        if (data.active_tracks > prevTrackCount) {
+          addLog(`▲ Tracking ${data.active_tracks} object(s)  [${data.fps} fps]`, 'info');
+        } else {
+          addLog(`▼ Tracking ${data.active_tracks} object(s)`, 'info');
+        }
+        prevTrackCount = data.active_tracks;
+      }
+
+    } catch (_) {
+      // Server unreachable — silently skip this tick
+    }
+  }
+
+  // ── Confidence Slider ─────────────────────────────────────────────────────
+  function onConfChange(val) {
+    const v = parseFloat(val).toFixed(2);
+    document.getElementById('confVal').textContent = v;
+
+    clearTimeout(confDebounce);
+    confDebounce = setTimeout(() => {
+      fetch('/config', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ confidence_threshold: parseFloat(v) }),
+      });
+      addLog(`Confidence threshold set to ${v}`, 'system');
+    }, 300);
+  }
+
+  // ── Class Filter ─────────────────────────────────────────────────────────
+  function applyClasses() {
+    const checked = [...document.querySelectorAll('.check:checked')]
+      .map(el => parseInt(el.value));
+
+    // If all 8 common classes are checked, send null (= all classes)
+    const total = document.querySelectorAll('.check').length;
+    const classes = checked.length === total ? null : checked;
+
+    fetch('/config', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ detect_classes: classes }),
+    });
+
+    addLog(
+      classes === null
+        ? 'Detecting all classes.'
+        : `Class filter → IDs [${classes.join(', ')}]`,
+      'system'
+    );
+  }
+
+  // ── Snapshot ─────────────────────────────────────────────────────────────
+  function takeSnapshot() {
+    window.open('/snapshot', '_blank');
+    addLog('Snapshot opened in new tab.', 'system');
+  }
+
+  // ── Detection Log ─────────────────────────────────────────────────────────
+  function addLog(msg, type = 'info') {
+    const ts  = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    const div = document.createElement('div');
+    div.className = `log-entry log-${type}`;
+    div.textContent = `[${ts}]  ${msg}`;
+    logBody.appendChild(div);
+    logBody.scrollTop = logBody.scrollHeight;
+
+    // Keep only last 40 entries
+    while (logBody.children.length > 40) {
+      logBody.removeChild(logBody.firstChild);
+    }
+  }
+
+  function clearLog() {
+    logBody.innerHTML = '';
+    addLog('Log cleared.', 'system');
+  }
+
+  // ── Init ─────────────────────────────────────────────────────────────────
+  setStreamingUI({{ 'true' if is_streaming else 'false' }});
+  {% if is_streaming %}
+  streaming = true;
+  startVideoFeed();
+  startStatsPolling();
+  {% endif %}
+</script>
+
+</body>
+</html>
